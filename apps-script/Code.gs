@@ -7,7 +7,7 @@
  */
 
 const GOV_CONFIG = {
-  RAW_FOLDER_ID: '1uFsMbvLjr1wOmQwaKogP-kaK0tonIaXd',
+  RAW_FOLDER_ID: '1jDwAfpZ78DD1VPLp3AY2QRYFhdC2sp9O',
   SHEET_SCORECARD: 'Gov_Unit_DQ_Scorecard',
   SHEET_TREND: 'Gov_Monthly_Audit_Trend',
   SHEET_ANOMALIES: 'Gov_Anomaly_Registry',
@@ -51,7 +51,7 @@ function getGovernanceData() {
     spreadsheetUrl: ss.getUrl(),
     folderId: GOV_CONFIG.RAW_FOLDER_ID,
     scorecard: readRows(GOV_CONFIG.SHEET_SCORECARD),
-    trend: readRows(GOV_CONFIG.SHEET_TREND),
+    trend: readRows(GOV_CONFIG.SHEET_TREND).sort((a, b) => String(a.Periode).localeCompare(String(b.Periode))),
     anomalies: readRows(GOV_CONFIG.SHEET_ANOMALIES),
     rbac: readRows(GOV_CONFIG.SHEET_RBAC),
     brd: readRows(GOV_CONFIG.SHEET_BRD),
@@ -121,11 +121,13 @@ function runGovernanceAudit(silent) {
     const fileName = file.getName();
     if (!fileName.toLowerCase().endsWith('.xlsx') || processedFiles.has(fileName)) continue;
 
-    const periode = fileName.replace(/\.xlsx$/i, '');
+    const periode = normalizePeriodeGov_(fileName);
     const tempId = convertXlsxToSheetGov_(file);
     try {
       const srcSs = SpreadsheetApp.openById(tempId);
       auditMonthWorkbook_(ss, srcSs, periode, maps);
+      saveAnonMaps_(ss, maps);
+      maps.newEntries = [];
       logSheet.appendRow([fileName, periode, new Date()]);
       newlyAudited++;
     } finally {
@@ -274,6 +276,20 @@ function sendGovernanceDigestEmail() {
 
   MailApp.sendEmail(email, '[Fleet Governance] Ringkasan Audit Kualitas Data (' + avgDq + '% DQ)', body);
   SpreadsheetApp.getUi().alert('Ringkasan audit berhasil dikirim ke ' + email);
+}
+
+function normalizePeriodeGov_(fileName) {
+  const base = fileName.replace(/\.xlsx$/i, '').trim();
+  const monthMap = {
+    jan: '01', januari: '01', feb: '02', februari: '02', mar: '03', maret: '03',
+    apr: '04', april: '04', mei: '05', may: '05', jun: '06', juni: '06',
+    jul: '07', juli: '07', agu: '08', agustus: '08', aug: '08',
+    sep: '09', sept: '09', september: '09', okt: '10', oktober: '10', oct: '10',
+    nov: '11', november: '11', des: '12', desember: '12', dec: '12'
+  };
+  const m = base.match(/^(\d{4})[-_ ]([A-Za-z]+)$/);
+  if (m && monthMap[m[2].toLowerCase()]) return m[1] + '-' + monthMap[m[2].toLowerCase()];
+  return base;
 }
 
 function convertXlsxToSheetGov_(file) {
