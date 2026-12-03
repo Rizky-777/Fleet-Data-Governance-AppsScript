@@ -5,6 +5,20 @@
   let LAST_GOV = null;
   let RBAC_TOKEN = null;
 
+  function toggleGovTheme() {
+    const html = document.documentElement;
+    const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    html.setAttribute('data-theme', next);
+    const btn = document.getElementById('govThemeBtn');
+    if (btn) {
+      btn.innerHTML = next === 'dark'
+        ? '<i data-lucide="sun" class="w-3.5 h-3.5"></i> <span>Light Mode</span>'
+        : '<i data-lucide="moon" class="w-3.5 h-3.5"></i> <span>Dark Mode</span>';
+      lucide.createIcons();
+    }
+    if (LAST_GOV) renderAllGov(LAST_GOV);
+  }
+
   const GOV_META = {
     scorecard: ['Governance Overview & DQ Scorecard', 'Audit kualitas data 12 bulan & konfigurasi bobot penalti.'],
     maintenance: ['Pemeliharaan & Kalibrasi Sensor', 'Jadwalkan inspeksi unit bermasalah langsung ke Google Calendar.'],
@@ -233,7 +247,18 @@
   }
 
   function mountGrid(id, columns, data, limit) {
-    if (grids[id]) grids[id].updateConfig({ columns, data }).forceRender();
-    else grids[id] = new gridjs.Grid({ columns, data, search: true, sort: true, pagination: { limit } }).render(document.getElementById(id));
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (grids[id]) {
+      try { grids[id].destroy(); } catch (e) {}
+      el.innerHTML = '';
+    }
+    grids[id] = new gridjs.Grid({
+      columns: columns,
+      data: data || [],
+      search: true,
+      sort: true,
+      pagination: { limit: limit || 10 }
+    }).render(el);
   }
 </script>

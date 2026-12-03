@@ -1,21 +1,55 @@
 <style>
-  .kpi-card { background: linear-gradient(145deg, #0f172a, #0b1220); border: 1px solid #1e293b; border-radius: 1rem; padding: 1.15rem 1.25rem; }
-  .panel-card { background: rgba(15, 23, 42, 0.9); border: 1px solid #1e293b; border-radius: 1rem; padding: 1.25rem; }
-  .nav-btn { color: #94a3b8; }
-  .nav-btn:hover { background: rgba(30, 41, 59, 0.7); color: #f8fafc; }
-  .nav-btn.active { background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
-  .gridjs-container { color: #e2e8f0 !important; font-size: 12.5px !important; }
+  :root, [data-theme="light"] {
+    --bg-page: #f1f5f9;
+    --bg-sidebar: #ffffff;
+    --bg-card: #ffffff;
+    --bg-input: #f8fafc;
+    --bg-hover: #f1f5f9;
+    --border-color: #e2e8f0;
+    --text-main: #0f172a;
+    --text-muted: #64748b;
+    --th-bg: #f8fafc;
+    --accent: #059669;
+    --accent-soft: rgba(5, 150, 105, 0.12);
+  }
+  [data-theme="dark"] {
+    --bg-page: #020617;
+    --bg-sidebar: #0f172a;
+    --bg-card: #0f172a;
+    --bg-input: #020617;
+    --bg-hover: #1e293b;
+    --border-color: #1e293b;
+    --text-main: #f1f5f9;
+    --text-muted: #94a3b8;
+    --th-bg: #1e293b;
+    --accent: #34d399;
+    --accent-soft: rgba(16, 185, 129, 0.14);
+  }
+  body { background: var(--bg-page) !important; color: var(--text-main) !important; }
+  aside, #loginGate > div { background: var(--bg-sidebar) !important; border-color: var(--border-color) !important; }
+  .kpi-card, .panel-card { background: var(--bg-card) !important; border: 1px solid var(--border-color) !important; border-radius: 1rem; padding: 1.15rem 1.25rem; box-shadow: 0 1px 3px rgba(15,23,42,.06); }
+  select, input:not(.gridjs-input) { background: var(--bg-input) !important; color: var(--text-main) !important; border-color: var(--border-color) !important; }
+  h1, h2, h3, strong { color: var(--text-main) !important; }
+  .text-white { color: var(--text-main) !important; }
+  .text-slate-400, .text-slate-300 { color: var(--text-muted) !important; }
+  .border-slate-800, .border-slate-800\/80, .border-slate-700 { border-color: var(--border-color) !important; }
+  .bg-slate-950, .bg-slate-900, .bg-slate-800 { background: var(--bg-input) !important; }
+  .nav-btn { color: var(--text-muted); }
+  .nav-btn:hover { background: var(--bg-hover); color: var(--text-main); }
+  .nav-btn.active { background: var(--accent-soft); color: var(--accent) !important; border: 1px solid var(--accent); font-weight: 600; }
+
+  /* Grid.js Theme Sync */
+  .gridjs-container { color: var(--text-main) !important; font-size: 12.5px !important; }
   .gridjs-head { background: transparent !important; }
-  .gridjs-wrapper { border: 1px solid #1e293b !important; border-radius: 12px !important; box-shadow: none !important; background: #0f172a !important; }
-  .gridjs-table, .gridjs-tbody, .gridjs-tr { background: #0f172a !important; }
-  th.gridjs-th { background: #1e293b !important; color: #94a3b8 !important; border-color: #334155 !important; font-weight: 600 !important; }
-  th.gridjs-th:hover { background: #273549 !important; color: #f8fafc !important; }
-  td.gridjs-td { background: #0f172a !important; color: #e2e8f0 !important; border-color: #1e293b !important; }
-  .gridjs-tr:hover td.gridjs-td { background: #162238 !important; }
-  .gridjs-loading-bar, .gridjs-message, .gridjs-notfound { background: #0f172a !important; color: #94a3b8 !important; }
-  .gridjs-footer { background: #0f172a !important; border-color: #1e293b !important; color: #94a3b8 !important; border-radius: 0 0 12px 12px !important; }
-  .gridjs-summary { color: #94a3b8 !important; }
-  .gridjs-pagination .gridjs-pages button { background: #1e293b !important; color: #cbd5e1 !important; border-color: #334155 !important; }
-  .gridjs-pagination .gridjs-pages button.gridjs-currentPage { background: #10b981 !important; color: #022c22 !important; border-color: #10b981 !important; font-weight: 700 !important; }
-  input.gridjs-input { background: #0f172a !important; color: #f8fafc !important; border: 1px solid #334155 !important; border-radius: 10px !important; }
+  .gridjs-wrapper { border: 1px solid var(--border-color) !important; border-radius: 12px !important; box-shadow: none !important; background: var(--bg-card) !important; }
+  .gridjs-table, .gridjs-tbody, .gridjs-tr { background: var(--bg-card) !important; }
+  th.gridjs-th { background: var(--th-bg) !important; color: var(--text-muted) !important; border-color: var(--border-color) !important; font-weight: 600 !important; }
+  td.gridjs-td { background: var(--bg-card) !important; color: var(--text-main) !important; border-color: var(--border-color) !important; }
+  .gridjs-tr:hover td.gridjs-td { background: var(--bg-hover) !important; }
+  .gridjs-loading-bar, .gridjs-message, .gridjs-notfound { background: var(--bg-card) !important; color: var(--text-muted) !important; }
+  .gridjs-footer { background: var(--bg-card) !important; border-color: var(--border-color) !important; color: var(--text-muted) !important; border-radius: 0 0 12px 12px !important; }
+  .gridjs-summary { color: var(--text-muted) !important; }
+  .gridjs-pagination .gridjs-pages button { background: var(--th-bg) !important; color: var(--text-main) !important; border-color: var(--border-color) !important; }
+  .gridjs-pagination .gridjs-pages button.gridjs-currentPage { background: #059669 !important; color: #ffffff !important; border-color: #059669 !important; font-weight: 700 !important; }
+  input.gridjs-input { background: var(--bg-input) !important; color: var(--text-main) !important; border: 1px solid var(--border-color) !important; border-radius: 10px !important; }
 </style>

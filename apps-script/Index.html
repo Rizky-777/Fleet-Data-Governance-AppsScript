@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -116,6 +116,9 @@
           <p id="govViewDesc" class="text-xs text-slate-400">Audit kualitas data 12 bulan & konfigurasi bobot penalti.</p>
         </div>
         <div class="flex flex-wrap gap-2">
+          <button id="govThemeBtn" onclick="toggleGovTheme()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-700">
+            <i data-lucide="moon" class="w-3.5 h-3.5"></i> <span>Dark Mode</span>
+          </button>
           <button id="auditBtn" onclick="triggerAudit()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:opacity-90">
             <i data-lucide="scan-search" class="w-4 h-4"></i> Jalankan Audit Drive
           </button>
