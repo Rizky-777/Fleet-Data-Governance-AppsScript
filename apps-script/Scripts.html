@@ -4,10 +4,12 @@
   let scGrid = null;
   let rbacGrid = null;
 
+  let LAST_GOV = null;
   function loadGov() {
     document.getElementById('statusBar').querySelector('span').textContent = 'Mengambil data tata kelola...';
     google.script.run
       .withSuccessHandler(res => {
+        LAST_GOV = res;
         renderGov(res);
         document.getElementById('statusBar').querySelector('span').textContent =
           'Terhubung ke Google Sheets (' + res.trend.length + ' periode) • Diperbarui: ' + new Date(res.generatedAt).toLocaleString('id-ID');
@@ -28,16 +30,25 @@
         btn.disabled = false;
         btn.innerHTML = '<i data-lucide="scan-search" class="w-4 h-4"></i> Jalankan Audit Drive';
         lucide.createIcons();
-        alert('Audit selesai! File baru diaudit: ' + res.newlyAudited);
+        Swal.fire({ icon: 'success', title: 'Audit Selesai', text: 'File baru diaudit: ' + res.newlyAudited, background: '#0f172a', color: '#e2e8f0' });
         loadGov();
       })
       .withFailureHandler(err => {
         btn.disabled = false;
         btn.innerHTML = '<i data-lucide="scan-search" class="w-4 h-4"></i> Jalankan Audit Drive';
         lucide.createIcons();
-        alert('Error: ' + err.message);
+        Swal.fire({ icon: 'error', title: 'Error Audit', text: err.message, background: '#0f172a', color: '#e2e8f0' });
       })
       .runGovernanceAudit(true);
+  }
+
+  function exportGovXlsx() {
+    if (!LAST_GOV || !LAST_GOV.scorecard || !LAST_GOV.scorecard.length) return;
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(LAST_GOV.scorecard), 'DQ_Scorecard');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(LAST_GOV.trend || []), 'Audit_Trend');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(LAST_GOV.rbac || []), 'RBAC_Matrix');
+    XLSX.writeFile(wb, 'Fleet_Data_Governance_Scorecard.xlsx');
   }
 
   function renderGov(d) {

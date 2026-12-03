@@ -9,6 +9,8 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <link href="https://unpkg.com/gridjs/dist/theme/mermaid.min.css" rel="stylesheet" />
   <script src="https://unpkg.com/gridjs/dist/gridjs.umd.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <?!= include('Styles'); ?>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
@@ -31,6 +33,10 @@
         <button id="auditBtn" onclick="triggerAudit()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:opacity-90 transition shadow-lg shadow-emerald-500/20">
           <i data-lucide="scan-search" class="w-4 h-4"></i>
           Jalankan Audit Drive
+        </button>
+        <button onclick="exportGovXlsx()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-sky-500/10 text-sky-300 border border-sky-500/30 hover:bg-sky-500/20 transition">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          Export Scorecard
         </button>
         <button onclick="loadGov()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-slate-900 border border-slate-700 hover:border-slate-500 transition">
           <i data-lucide="refresh-cw" class="w-4 h-4"></i>
