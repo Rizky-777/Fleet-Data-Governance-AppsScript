@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fleet Data Governance & DQ Scorecard — Google Apps Script</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link href="https://unpkg.com/gridjs/dist/theme/mermaid.min.css" rel="stylesheet" />
+  <script src="https://unpkg.com/gridjs/dist/gridjs.umd.js"></script>
+  <?!= include('Styles'); ?>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Header -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-slate-800/80">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 mb-2">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          Google Apps Script • Data Governance & RBAC
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-200 to-emerald-400 bg-clip-text text-transparent">
+          Fleet Data Governance, DQ Scorecard & RBAC Suite
+        </h1>
+        <p class="text-sm text-slate-400 mt-1">
+          Audit otomatis Drive Folder ID: <code class="text-emerald-300">1jDwAfpZ78DD1VPLp3AY2QRYFhdC2sp9O</code>
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="auditBtn" onclick="triggerAudit()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:opacity-90 transition shadow-lg shadow-emerald-500/20">
+          <i data-lucide="scan-search" class="w-4 h-4"></i>
+          Jalankan Audit Drive
+        </button>
+        <button onclick="loadGov()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-slate-900 border border-slate-700 hover:border-slate-500 transition">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          Refresh
+        </button>
+      </div>
+    </header>
+
+    <div id="statusBar" class="flex items-center gap-2 text-xs text-slate-400 bg-slate-900/60 border border-slate-800 rounded-xl px-4 py-2.5">
+      <i data-lucide="database" class="w-4 h-4 text-emerald-400"></i>
+      <span>Memuat scorecard tata kelola dari Google Sheets...</span>
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-gradient-to-br from-slate-900 to-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-semibold uppercase tracking-wider">
+          <span>Rata-rata Data Quality</span>
+          <span class="p-2 rounded-lg bg-emerald-500/10 text-emerald-400"><i data-lucide="award" class="w-4 h-4"></i></span>
+        </div>
+        <div class="text-2xl font-extrabold text-white mt-3" id="gAvgDq">-</div>
+      </div>
+
+      <div class="bg-gradient-to-br from-slate-900 to-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-semibold uppercase tracking-wider">
+          <span>Unit Ter-audit</span>
+          <span class="p-2 rounded-lg bg-sky-500/10 text-sky-400"><i data-lucide="truck" class="w-4 h-4"></i></span>
+        </div>
+        <div class="text-2xl font-extrabold text-white mt-3" id="gUnits">-</div>
+      </div>
+
+      <div class="bg-gradient-to-br from-slate-900 to-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-semibold uppercase tracking-wider">
+          <span>Total Temuan Anomali</span>
+          <span class="p-2 rounded-lg bg-rose-500/10 text-rose-400"><i data-lucide="bug" class="w-4 h-4"></i></span>
+        </div>
+        <div class="text-2xl font-extrabold text-white mt-3" id="gFlags">-</div>
+      </div>
+
+      <div class="bg-gradient-to-br from-slate-900 to-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-semibold uppercase tracking-wider">
+          <span>Periode Ter-audit</span>
+          <span class="p-2 rounded-lg bg-amber-500/10 text-amber-400"><i data-lucide="calendar-check" class="w-4 h-4"></i></span>
+        </div>
+        <div class="text-2xl font-extrabold text-white mt-3" id="gMonths">-</div>
+      </div>
+    </section>
+
+    <!-- Charts -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+        <h2 class="text-sm font-bold text-slate-200 mb-4 flex items-center gap-2">
+          <i data-lucide="bar-chart-2" class="w-4 h-4 text-amber-400"></i>
+          Tren Anomali Bulanan (Driver / Odo / GPS)
+        </h2>
+        <canvas id="anomChart" height="170"></canvas>
+      </div>
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+        <h2 class="text-sm font-bold text-slate-200 mb-4 flex items-center gap-2">
+          <i data-lucide="pie-chart" class="w-4 h-4 text-emerald-400"></i>
+          Kesiapan Sensor & Tier Kualitas Unit
+        </h2>
+        <canvas id="tierChart" height="170"></canvas>
+      </div>
+    </section>
+
+    <!-- Smart Table (Grid.js) -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+      <h2 class="text-sm font-bold text-slate-200 mb-3 flex items-center gap-2">
+        <i data-lucide="table" class="w-4 h-4 text-sky-400"></i>
+        Unit Data Quality Scorecard (Search, Sort & Pagination)
+      </h2>
+      <div id="scGrid"></div>
+    </section>
+
+    <!-- RBAC Table -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+      <h2 class="text-sm font-bold text-slate-200 mb-3 flex items-center gap-2">
+        <i data-lucide="lock" class="w-4 h-4 text-emerald-400"></i>
+        Matriks Hak Akses RBAC (4 Peran)
+      </h2>
+      <div id="rbacGrid"></div>
+    </section>
+  </div>
+  <?!= include('Scripts'); ?>
+</body>
+</html>

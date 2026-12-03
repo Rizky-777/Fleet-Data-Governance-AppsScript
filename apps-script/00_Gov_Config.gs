@@ -1,0 +1,20 @@
+/**
+ * 00_Gov_Config.gs
+ * Konfigurasi terpusat & aturan penalti Data Quality (DQ).
+ */
+const GOV_CONFIG = {
+  RAW_FOLDER_ID: '1jDwAfpZ78DD1VPLp3AY2QRYFhdC2sp9O',
+  SHEET_SCORECARD: 'Gov_Unit_DQ_Scorecard',
+  SHEET_TREND: 'Gov_Monthly_Audit_Trend',
+  SHEET_ANOMALIES: 'Gov_Anomaly_Registry',
+  SHEET_RBAC: 'Gov_RBAC_Matrix',
+  SHEET_BRD: 'Gov_Accounting_Maint_BRD',
+  SHEET_LOG: 'Gov_Processed_Log',
+  SHEET_MAP: 'Gov_Mapping_Anonim_Private'
+};
+
+const DQ_PENALTIES = {
+  MISSING_DRIVER: 35,
+  ZERO_ODOMETER: 40,
+  STALE_GPS: 25
+};

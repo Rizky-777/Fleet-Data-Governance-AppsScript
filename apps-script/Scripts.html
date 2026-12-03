@@ -1,0 +1,97 @@
+<script>
+  lucide.createIcons();
+  let charts = {};
+  let scGrid = null;
+  let rbacGrid = null;
+
+  function loadGov() {
+    document.getElementById('statusBar').querySelector('span').textContent = 'Mengambil data tata kelola...';
+    google.script.run
+      .withSuccessHandler(res => {
+        renderGov(res);
+        document.getElementById('statusBar').querySelector('span').textContent =
+          'Terhubung ke Google Sheets (' + res.trend.length + ' periode) • Diperbarui: ' + new Date(res.generatedAt).toLocaleString('id-ID');
+      })
+      .withFailureHandler(err => {
+        document.getElementById('statusBar').querySelector('span').textContent = 'Error: ' + err.message;
+      })
+      .getGovernanceData();
+  }
+
+  function triggerAudit() {
+    const btn = document.getElementById('auditBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Mengaudit Drive...';
+    lucide.createIcons();
+    google.script.run
+      .withSuccessHandler(res => {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="scan-search" class="w-4 h-4"></i> Jalankan Audit Drive';
+        lucide.createIcons();
+        alert('Audit selesai! File baru diaudit: ' + res.newlyAudited);
+        loadGov();
+      })
+      .withFailureHandler(err => {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="scan-search" class="w-4 h-4"></i> Jalankan Audit Drive';
+        lucide.createIcons();
+        alert('Error: ' + err.message);
+      })
+      .runGovernanceAudit(true);
+  }
+
+  function renderGov(d) {
+    const sc = d.scorecard || [];
+    const tr = d.trend || [];
+    const avg = sc.length ? (sc.reduce((a, b) => a + Number(b.Avg_DQ_Score_Pct || 0), 0) / sc.length).toFixed(1) : '0.0';
+    document.getElementById('gAvgDq').textContent = avg + '%';
+    document.getElementById('gUnits').textContent = sc.length;
+    document.getElementById('gFlags').textContent = (d.anomalies || []).length;
+    document.getElementById('gMonths').textContent = tr.length + ' bulan';
+
+    if (charts.anom) charts.anom.destroy();
+    charts.anom = new Chart(document.getElementById('anomChart'), {
+      type: 'bar',
+      data: {
+        labels: tr.map(x => x.Periode),
+        datasets: [
+          { label: 'Missing Driver', data: tr.map(x => Number(x.Missing_Driver) || 0), backgroundColor: '#fbbf24' },
+          { label: 'Zero Odometer', data: tr.map(x => Number(x.Zero_Odometer) || 0), backgroundColor: '#fb7185' },
+          { label: 'Stale GPS', data: tr.map(x => Number(x.Stale_GPS) || 0), backgroundColor: '#38bdf8' }
+        ]
+      },
+      options: { scales: { x: { stacked: true, ticks: { color: '#94a3b8' } }, y: { stacked: true, ticks: { color: '#94a3b8' } } }, plugins: { legend: { labels: { color: '#cbd5e1' } } } }
+    });
+
+    const tiers = {};
+    sc.forEach(u => { tiers[u.Governance_Tier] = (tiers[u.Governance_Tier] || 0) + 1; });
+    if (charts.tier) charts.tier.destroy();
+    charts.tier = new Chart(document.getElementById('tierChart'), {
+      type: 'doughnut',
+      data: { labels: Object.keys(tiers), datasets: [{ data: Object.values(tiers), backgroundColor: ['#34d399', '#fbbf24', '#fb7185'], borderWidth: 0 }] },
+      options: { plugins: { legend: { position: 'right', labels: { color: '#cbd5e1' } } } }
+    });
+
+    const scRows = sc.map(u => {
+      const cls = Number(u.Avg_DQ_Score_Pct) >= 95 ? 'bg-emerald-500/20 text-emerald-300' : Number(u.Avg_DQ_Score_Pct) >= 80 ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300';
+      return [
+        u.Unit_ID,
+        u.Months_Observed,
+        gridjs.html(`<span class="px-2 py-0.5 rounded-full text-xs font-semibold ${cls}">${u.Avg_DQ_Score_Pct}%</span>`),
+        u.Missing_Driver_Count,
+        u.Zero_Odometer_Count,
+        u.Stale_GPS_Count,
+        u.Sensor_Readiness,
+        u.Governance_Tier
+      ];
+    });
+    if (scGrid) scGrid.updateConfig({ data: scRows }).forceRender();
+    else scGrid = new gridjs.Grid({ columns: ['Unit', 'Bulan', 'Avg DQ %', 'Missing Driver', 'Zero Odo', 'Stale GPS', 'Sensor', 'Tier'], data: scRows, search: true, sort: true, pagination: { limit: 10 } }).render(document.getElementById('scGrid'));
+
+    const rbacRows = (d.rbac || []).map(r => [r.Role_Name, r.Raw_PII_Access, r.Master_KPI_View, r.DQ_Audit_Write, r.Maintenance_Accounting_Export, r.Security_Control]);
+    if (rbacGrid) rbacGrid.updateConfig({ data: rbacRows }).forceRender();
+    else rbacGrid = new gridjs.Grid({ columns: ['Peran', 'Akses PII', 'Master KPI', 'Audit DQ', 'Ekspor Akuntansi/Maint', 'Kontrol Keamanan'], data: rbacRows, sort: true }).render(document.getElementById('rbacGrid'));
+  }
+
+  loadGov();
+</script>
