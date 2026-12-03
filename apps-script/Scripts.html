@@ -1,14 +1,33 @@
 <script>
   lucide.createIcons();
   let charts = {};
-  let scGrid = null;
-  let rbacGrid = null;
+  let grids = {};
   let LAST_GOV = null;
   let RBAC_TOKEN = null;
+
+  const GOV_META = {
+    scorecard: ['Governance Overview & DQ Scorecard', 'Audit kualitas data 12 bulan & konfigurasi bobot penalti.'],
+    maintenance: ['Pemeliharaan & Kalibrasi Sensor', 'Jadwalkan inspeksi unit bermasalah langsung ke Google Calendar.'],
+    accounting: ['Kajian Akuntansi & Rekonsiliasi BBM', 'Rekonsiliasi jarak tempuh 12 bulan antar koridor terhadap klaim biaya BBM.'],
+    docs: ['Generator Berita Acara (Google Docs)', 'Buat dokumen evaluasi kualitas data resmi langsung di Google Drive.'],
+    email: ['Pelaporan Email & Trigger Mingguan', 'Kirim digest HTML via MailApp dan kelola trigger mingguan ScriptApp.'],
+    uat: ['UAT & System Readiness Tracker', 'Perbarui status pengujian sistem langsung ke tab Gov_UAT_Checklist.'],
+    rbac: ['Matriks RBAC & Audit Trail Log', 'Kontrol hak akses 4 peran & riwayat aktivitas login/aksi server.']
+  };
+
+  document.getElementById('calDate').value = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 
   function fillDemo(u, p) {
     document.getElementById('loginUser').value = u;
     document.getElementById('loginPass').value = p;
+  }
+
+  function switchGovTab(id) {
+    document.querySelectorAll('.gtab-panel').forEach(el => el.classList.add('hidden'));
+    document.getElementById('gtab-' + id).classList.remove('hidden');
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+    document.getElementById('govViewTitle').textContent = GOV_META[id][0];
+    document.getElementById('govViewDesc').textContent = GOV_META[id][1];
   }
 
   function handleLogin(e) {
@@ -29,6 +48,7 @@
         document.getElementById('activeRoleBadge').textContent = res.role;
         document.getElementById('auditBtn').classList.toggle('hidden', !res.canAudit);
         document.getElementById('exportBtn').classList.toggle('hidden', !res.canExport);
+        document.getElementById('weightConfigCard').classList.toggle('hidden', !res.canAudit);
         document.getElementById('scSection').classList.toggle('hidden', res.scope === 'SUMMARY_ONLY');
         lucide.createIcons();
         loadGov();
@@ -50,59 +70,19 @@
 
   function loadGov() {
     if (!RBAC_TOKEN) return;
-    document.getElementById('statusBar').querySelector('span').textContent = 'Mengambil data tata kelola...';
+    document.getElementById('statusBar').textContent = 'Mengambil data tata kelola...';
     google.script.run
       .withSuccessHandler(res => {
-        if (!res) {
-          document.getElementById('statusBar').querySelector('span').textContent = 'Data kosong / gagal serialisasi dari Apps Script.';
-          return;
-        }
+        if (!res) { document.getElementById('statusBar').textContent = 'Data kosong dari server.'; return; }
         LAST_GOV = res;
-        renderGov(res);
-        document.getElementById('statusBar').querySelector('span').textContent =
-          'Peran: ' + res.role + ' (' + res.scope + ') • ' + res.trend.length + ' periode • Diperbarui: ' + new Date(res.generatedAt).toLocaleString('id-ID');
+        renderAllGov(res);
+        document.getElementById('statusBar').textContent = res.scope + ' • ' + res.trend.length + ' periode';
       })
-      .withFailureHandler(err => {
-        document.getElementById('statusBar').querySelector('span').textContent = 'Error: ' + err.message;
-      })
+      .withFailureHandler(err => { document.getElementById('statusBar').textContent = 'Error: ' + err.message; })
       .getGovernanceData(RBAC_TOKEN);
   }
 
-  function triggerAudit() {
-    const btn = document.getElementById('auditBtn');
-    btn.disabled = true;
-    btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Mengaudit Drive...';
-    lucide.createIcons();
-    google.script.run
-      .withSuccessHandler(res => {
-        btn.disabled = false;
-        btn.innerHTML = '<i data-lucide="scan-search" class="w-4 h-4"></i> Jalankan Audit Drive';
-        lucide.createIcons();
-        Swal.fire({ icon: 'success', title: 'Audit Selesai', text: 'File baru diaudit: ' + res.newlyAudited, background: '#0f172a', color: '#e2e8f0' });
-        loadGov();
-      })
-      .withFailureHandler(err => {
-        btn.disabled = false;
-        btn.innerHTML = '<i data-lucide="scan-search" class="w-4 h-4"></i> Jalankan Audit Drive';
-        lucide.createIcons();
-        Swal.fire({ icon: 'error', title: 'Akses Ditolak / Error', text: err.message, background: '#0f172a', color: '#e2e8f0' });
-      })
-      .runGovernanceAuditWithRbac(RBAC_TOKEN);
-  }
-
-  function exportGovXlsx() {
-    if (!LAST_GOV || !LAST_GOV.scorecard || !LAST_GOV.scorecard.length) {
-      Swal.fire({ icon: 'info', title: 'Tidak ada data unit', text: 'Scope peran Anda tidak memiliki tabel unit untuk diekspor.', background: '#0f172a', color: '#e2e8f0' });
-      return;
-    }
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(LAST_GOV.scorecard), 'DQ_Scorecard');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(LAST_GOV.trend || []), 'Audit_Trend');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(LAST_GOV.rbac || []), 'RBAC_Matrix');
-    XLSX.writeFile(wb, 'Fleet_Data_Governance_' + LAST_GOV.scope + '.xlsx');
-  }
-
-  function renderGov(d) {
+  function renderAllGov(d) {
     const sc = d.scorecard || [];
     const tr = d.trend || [];
     const avg = tr.length ? (tr.reduce((a, b) => a + Number(b.Avg_DQ_Score_Pct || 0), 0) / tr.length).toFixed(1) : '0.0';
@@ -110,6 +90,9 @@
     document.getElementById('gUnits').textContent = d.scope === 'SUMMARY_ONLY' ? 'Hidden (Exec)' : sc.length;
     document.getElementById('gFlags').textContent = d.anomaliesCount || 0;
     document.getElementById('gMonths').textContent = tr.length + ' bulan';
+    if (d.defaultEmail && !document.getElementById('emailRecipient').value) {
+      document.getElementById('emailRecipient').value = d.defaultEmail;
+    }
 
     if (charts.anom) charts.anom.destroy();
     charts.anom = new Chart(document.getElementById('anomChart'), {
@@ -137,18 +120,120 @@
     if (d.scope !== 'SUMMARY_ONLY') {
       const scRows = sc.map(u => {
         const cls = Number(u.Avg_DQ_Score_Pct) >= 95 ? 'bg-emerald-500/20 text-emerald-300' : Number(u.Avg_DQ_Score_Pct) >= 80 ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300';
-        return [
-          u.Unit_ID, u.Months_Observed,
-          gridjs.html(`<span class="px-2 py-0.5 rounded-full text-xs font-semibold ${cls}">${u.Avg_DQ_Score_Pct}%</span>`),
-          u.Missing_Driver_Count, u.Zero_Odometer_Count, u.Stale_GPS_Count, u.Sensor_Readiness, u.Governance_Tier
-        ];
+        return [u.Unit_ID, u.Months_Observed, gridjs.html(`<span class="px-2 py-0.5 rounded-full text-xs font-semibold ${cls}">${u.Avg_DQ_Score_Pct}%</span>`), u.Missing_Driver_Count, u.Zero_Odometer_Count, u.Stale_GPS_Count, u.Sensor_Readiness, u.Governance_Tier];
       });
-      if (scGrid) scGrid.updateConfig({ data: scRows }).forceRender();
-      else scGrid = new gridjs.Grid({ columns: ['Unit', 'Bulan', 'Avg DQ %', 'Missing Driver', 'Zero Odo', 'Stale GPS', 'Sensor', 'Tier'], data: scRows, search: true, sort: true, pagination: { limit: 10 } }).render(document.getElementById('scGrid'));
+      mountGrid('scGrid', ['Unit', 'Bulan', 'Avg DQ %', 'Missing Driver', 'Zero Odo', 'Stale GPS', 'Sensor', 'Tier'], scRows, 10);
     }
 
-    const rbacRows = (d.rbac || []).map(r => [r.Role_Name, r.Raw_PII_Access, r.Master_KPI_View, r.DQ_Audit_Write, r.Maintenance_Accounting_Export, r.Security_Control]);
-    if (rbacGrid) rbacGrid.updateConfig({ data: rbacRows }).forceRender();
-    else rbacGrid = new gridjs.Grid({ columns: ['Peran', 'Akses PII', 'Master KPI', 'Audit DQ', 'Ekspor Akuntansi/Maint', 'Kontrol Keamanan'], data: rbacRows, sort: true }).render(document.getElementById('rbacGrid'));
+    const needCal = sc.filter(u => String(u.Sensor_Readiness) !== 'Sensor Healthy');
+    const cSel = document.getElementById('calUnitSelect');
+    cSel.innerHTML = '';
+    (needCal.length ? needCal : sc).forEach(u => cSel.appendChild(new Option(u.Unit_ID + ' (' + u.Avg_DQ_Score_Pct + '%)', u.Unit_ID)));
+    mountGrid('maintGrid', ['Unit', 'Avg DQ %', 'Zero Odo', 'Stale GPS', 'Status Sensor'], needCal.map(u => [u.Unit_ID, u.Avg_DQ_Score_Pct + '%', u.Zero_Odometer_Count, u.Stale_GPS_Count, u.Sensor_Readiness]), 8);
+
+    renderAccountingView();
+    mountGrid('brdGrid', ['Modul', 'Sumber Data', 'Aturan Integrasi', 'Owner', 'Status UAT'], (d.brd || []).map(b => [b.Module, b.Data_Source, b.Integration_Rule, b.Owner_Role, b.UAT_Status]), 6);
+
+    const tb = document.getElementById('govTriggerBadge');
+    tb.textContent = d.weeklyTriggerEnabled ? 'AKTIF (Jumat 16:00 WIB)' : 'NONAKTIF';
+    tb.className = 'px-2.5 py-1 rounded-full text-xs font-semibold ' + (d.weeklyTriggerEnabled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400');
+
+    const uSel = document.getElementById('uatSelect');
+    uSel.innerHTML = '';
+    (d.uat || []).forEach(u => uSel.appendChild(new Option(u.UAT_ID + ' — ' + u.Skenario_Pengujian, u.UAT_ID)));
+    mountGrid('uatGrid', ['UAT ID', 'Skenario Pengujian', 'Kriteria Sukses', 'PIC', 'Status'], (d.uat || []).map(u => [u.UAT_ID, u.Skenario_Pengujian, u.Kriteria_Sukses, u.PIC_Peran, u.Status]), 8);
+
+    mountGrid('rbacGrid', ['Peran', 'Akses PII', 'Master KPI', 'Audit DQ', 'Ekspor Akuntansi/Maint', 'Kontrol Keamanan'], (d.rbac || []).map(r => [r.Role_Name, r.Raw_PII_Access, r.Master_KPI_View, r.DQ_Audit_Write, r.Maintenance_Accounting_Export, r.Security_Control]), 6);
+    mountGrid('accessLogGrid', ['Timestamp', 'Username', 'Role', 'Action', 'Detail'], (d.accessLog || []).map(l => [l.Timestamp, l.Username, l.Role, l.Action, l.Detail]), 10);
+  }
+
+  function renderAccountingView() {
+    if (!LAST_GOV) return;
+    const kmPerL = Number(document.getElementById('accKmPerLiter').value) || 4.5;
+    const price = Number(document.getElementById('accFuelPrice').value) || 6800;
+    let grandCost = 0;
+    const rows = (LAST_GOV.corridorMileage || []).map(c => {
+      const liters = c.totalKm / kmPerL;
+      const cost = liters * price;
+      grandCost += cost;
+      return [c.region, c.obs, c.totalKm.toLocaleString('id-ID') + ' km', Math.round(liters).toLocaleString('id-ID') + ' L', 'Rp ' + Math.round(cost).toLocaleString('id-ID')];
+    });
+    document.getElementById('accTotalCost').textContent = 'Rp ' + Math.round(grandCost).toLocaleString('id-ID');
+    mountGrid('accGrid', ['Koridor', 'Observasi Unit', 'Total Mileage 12M', 'Estimasi Solar (L)', 'Estimasi Biaya BBM'], rows, 8);
+  }
+
+  function triggerAudit() {
+    const btn = document.getElementById('auditBtn');
+    btn.disabled = true;
+    google.script.run
+      .withSuccessHandler(res => { btn.disabled = false; Swal.fire({ icon: 'success', title: 'Audit Selesai', text: 'File baru diaudit: ' + res.newlyAudited, background: '#0f172a', color: '#e2e8f0' }); loadGov(); })
+      .withFailureHandler(err => { btn.disabled = false; Swal.fire({ icon: 'error', title: 'Ditolak / Error', text: err.message, background: '#0f172a', color: '#e2e8f0' }); })
+      .runGovernanceAuditWithRbac(RBAC_TOKEN);
+  }
+
+  function recalcWeights() {
+    google.script.run
+      .withSuccessHandler(res => { Swal.fire({ icon: 'success', title: 'Scorecard Diperbarui', text: res.updatedUnits + ' unit dihitung ulang ke Google Sheets.', background: '#0f172a', color: '#e2e8f0' }); loadGov(); })
+      .withFailureHandler(err => Swal.fire({ icon: 'error', title: 'Ditolak / Error', text: err.message, background: '#0f172a', color: '#e2e8f0' }))
+      .recalculateScorecardWithWeights(RBAC_TOKEN, document.getElementById('wMiss').value, document.getElementById('wOdo').value, document.getElementById('wStale').value);
+  }
+
+  function createCalendarSchedule() {
+    const u = document.getElementById('calUnitSelect').value;
+    const d = document.getElementById('calDate').value;
+    const n = document.getElementById('calNote').value;
+    google.script.run
+      .withSuccessHandler(res => { Swal.fire({ icon: 'success', title: 'Event Calendar Dibuat', text: res.title + ' pada ' + res.date, background: '#0f172a', color: '#e2e8f0' }); loadGov(); })
+      .withFailureHandler(err => Swal.fire({ icon: 'error', title: 'Ditolak / Error', text: err.message, background: '#0f172a', color: '#e2e8f0' }))
+      .scheduleCalibrationEvent(RBAC_TOKEN, u, d, n);
+  }
+
+  function createGoogleDoc() {
+    const t = document.getElementById('docTitleInput').value;
+    google.script.run
+      .withSuccessHandler(res => {
+        const box = document.getElementById('docResultBox');
+        box.classList.remove('hidden');
+        box.innerHTML = `<div><strong>Dokumen Google Docs Berhasil Dibuat:</strong> ${res.docTitle}</div><div><a href="${res.docUrl}" target="_blank" class="text-sky-300 underline">${res.docUrl}</a></div>`;
+        loadGov();
+      })
+      .withFailureHandler(err => Swal.fire({ icon: 'error', title: 'Ditolak / Error', text: err.message, background: '#0f172a', color: '#e2e8f0' }))
+      .generateGovernanceDocReport(RBAC_TOKEN, t);
+  }
+
+  function sendEmailDigest() {
+    const to = document.getElementById('emailRecipient').value;
+    google.script.run
+      .withSuccessHandler(res => { Swal.fire({ icon: 'success', title: 'Email Terkirim', text: 'Digest DQ (' + res.avgDq + '%) dikirim ke ' + res.sentTo, background: '#0f172a', color: '#e2e8f0' }); loadGov(); })
+      .withFailureHandler(err => Swal.fire({ icon: 'error', title: 'Ditolak / Error', text: err.message, background: '#0f172a', color: '#e2e8f0' }))
+      .sendGovernanceEmailFromWeb(RBAC_TOKEN, to);
+  }
+
+  function toggleGovTrigger() {
+    google.script.run
+      .withSuccessHandler(res => { Swal.fire({ icon: 'success', title: 'Trigger Diperbarui', text: res.weeklyTriggerEnabled ? 'Trigger Jumat 16:00 aktif.' : 'Trigger dinonaktifkan.', background: '#0f172a', color: '#e2e8f0' }); loadGov(); })
+      .withFailureHandler(err => Swal.fire({ icon: 'error', title: 'Ditolak / Error', text: err.message, background: '#0f172a', color: '#e2e8f0' }))
+      .toggleWeeklyEmailTrigger(RBAC_TOKEN, !LAST_GOV.weeklyTriggerEnabled);
+  }
+
+  function saveUatStatus() {
+    google.script.run
+      .withSuccessHandler(res => { Swal.fire({ icon: 'success', title: 'UAT Disimpan', text: res.uatId + ' -> ' + res.status, background: '#0f172a', color: '#e2e8f0' }); loadGov(); })
+      .withFailureHandler(err => Swal.fire({ icon: 'error', title: 'Ditolak / Error', text: err.message, background: '#0f172a', color: '#e2e8f0' }))
+      .updateUatItemStatus(RBAC_TOKEN, document.getElementById('uatSelect').value, document.getElementById('uatStatusSelect').value);
+  }
+
+  function exportGovXlsx() {
+    if (!LAST_GOV) return;
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(LAST_GOV.scorecard || []), 'DQ_Scorecard');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(LAST_GOV.trend || []), 'Audit_Trend');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(LAST_GOV.corridorMileage || []), 'Corridor_Fuel');
+    XLSX.writeFile(wb, 'Fleet_Data_Governance_' + LAST_GOV.scope + '.xlsx');
+  }
+
+  function mountGrid(id, columns, data, limit) {
+    if (grids[id]) grids[id].updateConfig({ columns, data }).forceRender();
+    else grids[id] = new gridjs.Grid({ columns, data, search: true, sort: true, pagination: { limit } }).render(document.getElementById(id));
   }
 </script>

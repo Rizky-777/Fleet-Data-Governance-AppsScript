@@ -2,11 +2,11 @@
   "timeZone": "Asia/Jakarta",
   "dependencies": {
     "enabledAdvancedServices": [
-      { "userSymbol": "Drive", "version": "v3", "serviceId": "drive" },
-      { "userSymbol": "Sheets", "version": "v4", "serviceId": "sheets" },
-      { "userSymbol": "Gmail", "version": "v1", "serviceId": "gmail" },
-      { "userSymbol": "Docs", "version": "v1", "serviceId": "docs" },
-      { "userSymbol": "Calendar", "version": "v3", "serviceId": "calendar" }
+      {
+        "userSymbol": "Drive",
+        "version": "v3",
+        "serviceId": "drive"
+      }
     ]
   },
   "exceptionLogging": "STACKDRIVER",
