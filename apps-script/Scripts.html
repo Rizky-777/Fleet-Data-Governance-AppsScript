@@ -253,9 +253,12 @@
       try { grids[id].destroy(); } catch (e) {}
       el.innerHTML = '';
     }
+    const safeRows = (Array.isArray(data) ? data : []).map(row =>
+      row.map(cell => (cell === null || cell === undefined ? '' : cell))
+    );
     grids[id] = new gridjs.Grid({
       columns: columns,
-      data: data || [],
+      data: () => safeRows,
       search: true,
       sort: true,
       pagination: { limit: limit || 10 }
