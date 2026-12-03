@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fleet Data Governance, Automated Reporting &amp; Maintenance Readiness — Rizky Maulana Harahap</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #070d18; --surface: #0e1726; --surface-2: #131f33;
+      --border: rgba(148, 163, 184, 0.16); --text: #f1f5f9; --muted: #94a3b8;
+      --cyan: #38bdf8; --emerald: #34d399; --amber: #fbbf24; --blue: #60a5fa; --rose: #fb7185;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at top left, #0f1f38 0%, var(--bg) 55%);
+      color: var(--text); line-height: 1.5; min-height: 100vh;
+    }
+    .container { max-width: 1320px; margin: 0 auto; padding: 28px 20px 60px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+      gap: 16px; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase; color: var(--emerald);
+      background: rgba(52, 211, 153, 0.1); border: 1px solid rgba(52, 211, 153, 0.25);
+      padding: 5px 12px; border-radius: 999px; margin-bottom: 10px;
+    }
+    h1 { font-size: clamp(1.35rem, 2.5vw, 1.9rem); font-weight: 800; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; max-width: 790px; }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px;
+      font-size: 0.82rem; font-weight: 600; cursor: pointer; text-decoration: none;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text); transition: 0.15s ease;
+    }
+    .btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .btn-primary { background: rgba(52, 211, 153, 0.15); border-color: rgba(52, 211, 153, 0.4); color: var(--emerald); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+    .kpi-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+    .kpi-value { font-size: 1.7rem; font-weight: 800; margin: 6px 0 4px; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 0.78rem; color: var(--muted); }
+    .c-cyan { color: var(--cyan); } .c-emerald { color: var(--emerald); } .c-amber { color: var(--amber); } .c-rose { color: var(--rose); }
+    .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+    .panel-title { font-size: 0.95rem; font-weight: 700; margin-bottom: 4px; }
+    .panel-sub { font-size: 0.78rem; color: var(--muted); margin-bottom: 14px; }
+    .chart-wrap { position: relative; height: 265px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+    select, input {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; outline: none; min-width: 200px;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .pill-ok { background: rgba(52, 211, 153, 0.14); color: var(--emerald); }
+    .pill-warn { background: rgba(251, 191, 36, 0.15); color: var(--amber); }
+    .pill-crit { background: rgba(251, 113, 133, 0.16); color: var(--rose); }
+    .pill-info { background: rgba(56, 189, 248, 0.14); color: var(--cyan); }
+    footer {
+      margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: 0.8rem; color: var(--muted);
+    }
+    @media (max-width: 520px) { .charts-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="badge">Google Apps Script · Data Governance, Reporting &amp; Maintenance BRD</div>
+        <h1>Fleet Data Governance, Automated Reporting &amp; Maintenance Suite</h1>
+        <p class="subtitle">
+          12-Month Data Quality Scorecard, Preventive Maintenance Readiness (Odometer &amp; Calibration Triggers),
+          Automated 3-Sheet Excel Reporting, and RBAC Governance Matrix for Fleet Accounting &amp; Operations.
+        </p>
+      </div>
+      <div class="header-actions">
+        <a class="btn" href="/">← Portfolio</a>
+        <a class="btn" href="/fleet-analytics/">← 12M Fleet BI</a>
+        <a class="btn btn-primary" href="./Fleet_Ops_Governance_Report_12M.xlsx" download>Download Excel Report (.xlsx)</a>
+        <button class="btn" id="exportGovCsvBtn">Export Scorecard CSV</button>
+      </div>
+    </header>
+
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Avg 12M Data Quality Score</div>
+        <div class="kpi-value c-emerald" id="kpiAvgDq">—</div>
+        <div class="kpi-sub">Across 50 anonymized fleet units</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Telemetry Anomalies (12M)</div>
+        <div class="kpi-value c-amber" id="kpiTotalFlags">—</div>
+        <div class="kpi-sub" id="kpiFlagBreakdown">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Maintenance / Calibration Due</div>
+        <div class="kpi-value c-rose" id="kpiMaintDue">—</div>
+        <div class="kpi-sub">Major Service (&gt;75k km/yr) + Sensor Audit</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Governance &amp; RBAC Roles</div>
+        <div class="kpi-value c-cyan">4 Roles</div>
+        <div class="kpi-sub">Admin · Dispatcher · Accounting/Maint · Driver</div>
+      </div>
+    </section>
+
+    <section class="charts-grid">
+      <div class="panel">
+        <div class="panel-title">12-Month Data Quality Anomaly Trend</div>
+        <div class="panel-sub">Monthly breakdown: Missing Driver (-----), Zero Odometer (0.0 km), and Stale GPS</div>
+        <div class="chart-wrap"><canvas id="dqTrendChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Fleet Maintenance &amp; Sensor Calibration Readiness</div>
+        <div class="panel-sub">Automated classification from 12-month odometer &amp; GPS health rules</div>
+        <div class="chart-wrap"><canvas id="maintChart"></canvas></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">Unit 12-Month Governance Scorecard &amp; Maintenance Trigger Table</div>
+      <div class="panel-sub">Evaluates data completeness &amp; preventive maintenance readiness per anonymized unit (Mar 2025 – Feb 2026)</div>
+      <div class="filters">
+        <select id="maintFilter">
+          <option value="ALL">All Maintenance Tiers</option>
+          <option value="Major Service Due (>75k km/yr)">Major Service Due (&gt;75k km/yr)</option>
+          <option value="Periodic PM Scheduled">Periodic PM Scheduled</option>
+          <option value="Sensor / GPS Calibration Required">Sensor / GPS Calibration Required</option>
+          <option value="Normal Operation">Normal Operation</option>
+        </select>
+        <input id="unitSearch" type="text" placeholder="Search UNIT-XX or Corridor..." />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Unit ID</th><th>Primary Corridor</th><th>Active Months</th><th>12M Mileage (km)</th>
+              <th>12M Dwell (hrs)</th><th>Missing Driver</th><th>Zero Odo</th><th>Stale GPS</th>
+              <th>DQ Score</th><th>Maintenance / Calibration Status</th>
+            </tr>
+          </thead>
+          <tbody id="govTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">RBAC Access Governance &amp; Operational Accounting / Maintenance BRD</div>
+      <div class="panel-sub">Role-based access matrix &amp; functional requirements for ERP/Accounting &amp; Fleet Maintenance integration</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Role</th><th>ETL &amp; Raw PII</th><th>BI &amp; Dwell-Time</th><th>Accounting &amp; Fuel/Toll</th><th>Maintenance &amp; Odometer</th><th>Export &amp; Audit</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Admin / Data Governance</strong></td><td>Full (Unmasked Mapping)</td><td>Full Access</td><td>Read / Audit</td><td>Full Calibration Log</td><td>Full + RBAC Config</td></tr>
+            <tr><td><strong>Ops Dispatcher</strong></td><td>Masked (UNIT-XX/DRV-XX)</td><td>Corridor &amp; Route BI</td><td>Trip Allowance View</td><td>Schedule Read-Only</td><td>Weekly CSV / PDF</td></tr>
+            <tr><td><strong>Accounting &amp; Maintenance</strong></td><td>Masked Unit IDs</td><td>Mileage &amp; Idle Cost</td><td>Full Cost Allocation</td><td>Full PM &amp; Odo Triggers</td><td>Monthly Excel (.xlsx)</td></tr>
+            <tr><td><strong>Pramudi / Viewer</strong></td><td>Own Trip Only</td><td>Personal Summary</td><td>Trip Incentive View</td><td>Defect Report Submit</td><td>View Only</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <span>Rizky Maulana Harahap — Data Governance, Reporting &amp; Apps Script Portfolio</span>
+      <span>12 Months (132 Sheets) · Automated Excel &amp; Google Apps Script Architecture</span>
+    </footer>
+  </div>
+
+  <script>
+    let govData = null;
+    let filteredRows = [];
+
+    async function init() {
+      const res = await fetch('./fleet_governance_data.json');
+      govData = await res.json();
+
+      const sumMiss = govData.monthlyAudit.reduce((a, b) => a + b.missingDriver, 0);
+      const sumZero = govData.monthlyAudit.reduce((a, b) => a + b.zeroOdometer, 0);
+      const sumStale = govData.monthlyAudit.reduce((a, b) => a + b.staleGps, 0);
+      const maintDue = govData.unitScorecard.filter(u => u.maintenanceStatus.includes('Major') || u.maintenanceStatus.includes('Calibration')).length;
+
+      document.getElementById('kpiAvgDq').textContent = `${govData.metadata.avgDataQualityScore}%`;
+      document.getElementById('kpiTotalFlags').textContent = `${sumMiss + sumZero + sumStale} Flags`;
+      document.getElementById('kpiFlagBreakdown').textContent = `${sumMiss} Missing Driver · ${sumZero} Zero Odo · ${sumStale} Stale GPS`;
+      document.getElementById('kpiMaintDue').textContent = `${maintDue} / ${govData.unitScorecard.length} Units`;
+
+      renderCharts();
+      ['maintFilter', 'unitSearch'].forEach(id => document.getElementById(id).addEventListener('input', renderTable));
+      document.getElementById('exportGovCsvBtn').addEventListener('click', exportCsv);
+      renderTable();
+    }
+
+    function renderTable() {
+      const mf = document.getElementById('maintFilter').value;
+      const q = document.getElementById('unitSearch').value.trim().toLowerCase();
+      filteredRows = govData.unitScorecard.filter(u => {
+        if (mf !== 'ALL' && u.maintenanceStatus !== mf) return false;
+        if (q && !`${u.unitId} ${u.primaryRegion} ${u.maintenanceStatus}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      document.getElementById('govTableBody').innerHTML = filteredRows.map(u => {
+        const scClass = u.dataQualityScore >= 90 ? 'pill-ok' : (u.dataQualityScore >= 75 ? 'pill-warn' : 'pill-crit');
+        const mClass = u.maintenanceStatus.includes('Calibration') ? 'pill-crit'
+          : (u.maintenanceStatus.includes('Major') ? 'pill-warn'
+          : (u.maintenanceStatus.includes('Periodic') ? 'pill-info' : 'pill-ok'));
+        return `
+          <tr>
+            <td><strong>${u.unitId}</strong></td>
+            <td>${u.primaryRegion}</td>
+            <td>${u.monthsActive} / 12</td>
+            <td>${u.totalMileage12M.toLocaleString()}</td>
+            <td>${u.dwellHours12M.toLocaleString()}</td>
+            <td>${u.missingDriverMonths} mo</td>
+            <td>${u.zeroOdometerMonths} mo</td>
+            <td>${u.staleGpsMonths} mo</td>
+            <td><span class="pill ${scClass}">${u.dataQualityScore}%</span></td>
+            <td><span class="pill ${mClass}">${u.maintenanceStatus}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderCharts() {
+      const grid = { color: 'rgba(148,163,184,0.1)' };
+      const tick = { color: '#94a3b8', font: { size: 11 } };
+
+      new Chart(document.getElementById('dqTrendChart'), {
+        type: 'bar',
+        data: {
+          labels: govData.monthlyAudit.map(m => m.label),
+          datasets: [
+            { label: 'Missing Driver', data: govData.monthlyAudit.map(m => m.missingDriver), backgroundColor: '#fbbf24' },
+            { label: 'Zero Odometer', data: govData.monthlyAudit.map(m => m.zeroOdometer), backgroundColor: '#fb7185' },
+            { label: 'Stale GPS', data: govData.monthlyAudit.map(m => m.staleGps), backgroundColor: '#60a5fa' }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+          scales: { x: { stacked: true, ticks: tick, grid: { display: false } }, y: { stacked: true, ticks: tick, grid } }
+        }
+      });
+
+      const counts = {};
+      govData.unitScorecard.forEach(u => { counts[u.maintenanceStatus] = (counts[u.maintenanceStatus] || 0) + 1; });
+      new Chart(document.getElementById('maintChart'), {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(counts),
+          datasets: [{ data: Object.values(counts), backgroundColor: ['#fbbf24', '#38bdf8', '#fb7185', '#34d399'], borderWidth: 0 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#cbd5e1', font: { size: 11 } } } } }
+      });
+    }
+
+    function exportCsv() {
+      const headers = ['UnitId', 'PrimaryCorridor', 'MonthsActive', 'Mileage12M_Km', 'Dwell12M_Hrs', 'MissingDriverMo', 'ZeroOdoMo', 'StaleGpsMo', 'DQScorePct', 'MaintenanceStatus'];
+      const rows = filteredRows.map(u => [u.unitId, `"${u.primaryRegion}"`, u.monthsActive, u.totalMileage12M, u.dwellHours12M, u.missingDriverMonths, u.zeroOdometerMonths, u.staleGpsMonths, u.dataQualityScore, `"${u.maintenanceStatus}"`].join(','));
+      const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'fleet_12m_governance_scorecard.csv'; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    init();
+  </script>
+</body>
+</html>
