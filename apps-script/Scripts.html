@@ -3,9 +3,53 @@
   let charts = {};
   let scGrid = null;
   let rbacGrid = null;
-
   let LAST_GOV = null;
+  let RBAC_TOKEN = null;
+
+  function fillDemo(u, p) {
+    document.getElementById('loginUser').value = u;
+    document.getElementById('loginPass').value = p;
+  }
+
+  function handleLogin(e) {
+    e.preventDefault();
+    const u = document.getElementById('loginUser').value;
+    const p = document.getElementById('loginPass').value;
+    const btn = document.getElementById('loginBtn');
+    btn.disabled = true;
+    btn.textContent = 'Memverifikasi...';
+
+    google.script.run
+      .withSuccessHandler(res => {
+        btn.disabled = false;
+        btn.textContent = 'Masuk ke Portal RBAC';
+        RBAC_TOKEN = res.token;
+        document.getElementById('loginGate').classList.add('hidden');
+        document.getElementById('appShell').classList.remove('hidden');
+        document.getElementById('activeRoleBadge').textContent = res.role;
+        document.getElementById('auditBtn').classList.toggle('hidden', !res.canAudit);
+        document.getElementById('exportBtn').classList.toggle('hidden', !res.canExport);
+        document.getElementById('scSection').classList.toggle('hidden', res.scope === 'SUMMARY_ONLY');
+        lucide.createIcons();
+        loadGov();
+      })
+      .withFailureHandler(err => {
+        btn.disabled = false;
+        btn.textContent = 'Masuk ke Portal RBAC';
+        Swal.fire({ icon: 'error', title: 'Login Gagal', text: err.message, background: '#0f172a', color: '#e2e8f0' });
+      })
+      .loginRbac(u, p);
+  }
+
+  function logoutRbac() {
+    RBAC_TOKEN = null;
+    LAST_GOV = null;
+    document.getElementById('appShell').classList.add('hidden');
+    document.getElementById('loginGate').classList.remove('hidden');
+  }
+
   function loadGov() {
+    if (!RBAC_TOKEN) return;
     document.getElementById('statusBar').querySelector('span').textContent = 'Mengambil data tata kelola...';
     google.script.run
       .withSuccessHandler(res => {
@@ -16,12 +60,12 @@
         LAST_GOV = res;
         renderGov(res);
         document.getElementById('statusBar').querySelector('span').textContent =
-          'Terhubung ke Google Sheets (' + res.trend.length + ' periode) • Diperbarui: ' + new Date(res.generatedAt).toLocaleString('id-ID');
+          'Peran: ' + res.role + ' (' + res.scope + ') • ' + res.trend.length + ' periode • Diperbarui: ' + new Date(res.generatedAt).toLocaleString('id-ID');
       })
       .withFailureHandler(err => {
         document.getElementById('statusBar').querySelector('span').textContent = 'Error: ' + err.message;
       })
-      .getGovernanceData();
+      .getGovernanceData(RBAC_TOKEN);
   }
 
   function triggerAudit() {
@@ -41,27 +85,30 @@
         btn.disabled = false;
         btn.innerHTML = '<i data-lucide="scan-search" class="w-4 h-4"></i> Jalankan Audit Drive';
         lucide.createIcons();
-        Swal.fire({ icon: 'error', title: 'Error Audit', text: err.message, background: '#0f172a', color: '#e2e8f0' });
+        Swal.fire({ icon: 'error', title: 'Akses Ditolak / Error', text: err.message, background: '#0f172a', color: '#e2e8f0' });
       })
-      .runGovernanceAudit(true);
+      .runGovernanceAuditWithRbac(RBAC_TOKEN);
   }
 
   function exportGovXlsx() {
-    if (!LAST_GOV || !LAST_GOV.scorecard || !LAST_GOV.scorecard.length) return;
+    if (!LAST_GOV || !LAST_GOV.scorecard || !LAST_GOV.scorecard.length) {
+      Swal.fire({ icon: 'info', title: 'Tidak ada data unit', text: 'Scope peran Anda tidak memiliki tabel unit untuk diekspor.', background: '#0f172a', color: '#e2e8f0' });
+      return;
+    }
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(LAST_GOV.scorecard), 'DQ_Scorecard');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(LAST_GOV.trend || []), 'Audit_Trend');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(LAST_GOV.rbac || []), 'RBAC_Matrix');
-    XLSX.writeFile(wb, 'Fleet_Data_Governance_Scorecard.xlsx');
+    XLSX.writeFile(wb, 'Fleet_Data_Governance_' + LAST_GOV.scope + '.xlsx');
   }
 
   function renderGov(d) {
     const sc = d.scorecard || [];
     const tr = d.trend || [];
-    const avg = sc.length ? (sc.reduce((a, b) => a + Number(b.Avg_DQ_Score_Pct || 0), 0) / sc.length).toFixed(1) : '0.0';
+    const avg = tr.length ? (tr.reduce((a, b) => a + Number(b.Avg_DQ_Score_Pct || 0), 0) / tr.length).toFixed(1) : '0.0';
     document.getElementById('gAvgDq').textContent = avg + '%';
-    document.getElementById('gUnits').textContent = sc.length;
-    document.getElementById('gFlags').textContent = (d.anomalies || []).length;
+    document.getElementById('gUnits').textContent = d.scope === 'SUMMARY_ONLY' ? 'Hidden (Exec)' : sc.length;
+    document.getElementById('gFlags').textContent = d.anomaliesCount || 0;
     document.getElementById('gMonths').textContent = tr.length + ' bulan';
 
     if (charts.anom) charts.anom.destroy();
@@ -83,30 +130,25 @@
     if (charts.tier) charts.tier.destroy();
     charts.tier = new Chart(document.getElementById('tierChart'), {
       type: 'doughnut',
-      data: { labels: Object.keys(tiers), datasets: [{ data: Object.values(tiers), backgroundColor: ['#34d399', '#fbbf24', '#fb7185'], borderWidth: 0 }] },
+      data: { labels: Object.keys(tiers).length ? Object.keys(tiers) : ['Summary Only'], datasets: [{ data: Object.keys(tiers).length ? Object.values(tiers) : [1], backgroundColor: ['#34d399', '#fbbf24', '#fb7185'], borderWidth: 0 }] },
       options: { plugins: { legend: { position: 'right', labels: { color: '#cbd5e1' } } } }
     });
 
-    const scRows = sc.map(u => {
-      const cls = Number(u.Avg_DQ_Score_Pct) >= 95 ? 'bg-emerald-500/20 text-emerald-300' : Number(u.Avg_DQ_Score_Pct) >= 80 ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300';
-      return [
-        u.Unit_ID,
-        u.Months_Observed,
-        gridjs.html(`<span class="px-2 py-0.5 rounded-full text-xs font-semibold ${cls}">${u.Avg_DQ_Score_Pct}%</span>`),
-        u.Missing_Driver_Count,
-        u.Zero_Odometer_Count,
-        u.Stale_GPS_Count,
-        u.Sensor_Readiness,
-        u.Governance_Tier
-      ];
-    });
-    if (scGrid) scGrid.updateConfig({ data: scRows }).forceRender();
-    else scGrid = new gridjs.Grid({ columns: ['Unit', 'Bulan', 'Avg DQ %', 'Missing Driver', 'Zero Odo', 'Stale GPS', 'Sensor', 'Tier'], data: scRows, search: true, sort: true, pagination: { limit: 10 } }).render(document.getElementById('scGrid'));
+    if (d.scope !== 'SUMMARY_ONLY') {
+      const scRows = sc.map(u => {
+        const cls = Number(u.Avg_DQ_Score_Pct) >= 95 ? 'bg-emerald-500/20 text-emerald-300' : Number(u.Avg_DQ_Score_Pct) >= 80 ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300';
+        return [
+          u.Unit_ID, u.Months_Observed,
+          gridjs.html(`<span class="px-2 py-0.5 rounded-full text-xs font-semibold ${cls}">${u.Avg_DQ_Score_Pct}%</span>`),
+          u.Missing_Driver_Count, u.Zero_Odometer_Count, u.Stale_GPS_Count, u.Sensor_Readiness, u.Governance_Tier
+        ];
+      });
+      if (scGrid) scGrid.updateConfig({ data: scRows }).forceRender();
+      else scGrid = new gridjs.Grid({ columns: ['Unit', 'Bulan', 'Avg DQ %', 'Missing Driver', 'Zero Odo', 'Stale GPS', 'Sensor', 'Tier'], data: scRows, search: true, sort: true, pagination: { limit: 10 } }).render(document.getElementById('scGrid'));
+    }
 
     const rbacRows = (d.rbac || []).map(r => [r.Role_Name, r.Raw_PII_Access, r.Master_KPI_View, r.DQ_Audit_Write, r.Maintenance_Accounting_Export, r.Security_Control]);
     if (rbacGrid) rbacGrid.updateConfig({ data: rbacRows }).forceRender();
     else rbacGrid = new gridjs.Grid({ columns: ['Peran', 'Akses PII', 'Master KPI', 'Audit DQ', 'Ekspor Akuntansi/Maint', 'Kontrol Keamanan'], data: rbacRows, sort: true }).render(document.getElementById('rbacGrid'));
   }
-
-  loadGov();
 </script>

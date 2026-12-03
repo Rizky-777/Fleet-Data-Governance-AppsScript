@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fleet Data Governance & DQ Scorecard — Google Apps Script</title>
+  <title>Fleet Data Governance & DQ Scorecard — RBAC Portal</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -14,13 +14,61 @@
   <?!= include('Styles'); ?>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-    <!-- Header -->
-    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-slate-800/80">
+  <!-- RBAC Login Gate -->
+  <div id="loginGate" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5">
       <div>
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 mb-2">
           <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-          Google Apps Script • Data Governance & RBAC
+          RBAC Server-Side Auth
+        </div>
+        <h1 class="text-xl font-extrabold text-white">Portal Tata Kelola Data Armada</h1>
+        <p class="text-xs text-slate-400 mt-1">Masuk sesuai peran RBAC untuk mengakses Scorecard, Audit Drive, dan Ekspor Laporan.</p>
+      </div>
+
+      <form onsubmit="handleLogin(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Username</label>
+          <input id="loginUser" type="text" required placeholder="admin / analis / maint / exec" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Password</label>
+          <input id="loginPass" type="password" required placeholder="••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <button id="loginBtn" type="submit" class="w-full py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:opacity-90 transition">
+          Masuk ke Portal RBAC
+        </button>
+      </form>
+
+      <div class="pt-3 border-t border-slate-800">
+        <div class="text-[11px] text-slate-400 mb-2 font-semibold uppercase tracking-wider">Quick Fill Akun Demo (4 Peran RBAC):</div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <button type="button" onclick="fillDemo('admin','admin123')" class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 hover:border-emerald-500/50 text-left">
+            <div class="font-bold text-emerald-400">admin</div><div class="text-[10px] text-slate-400">Full + Audit Write</div>
+          </button>
+          <button type="button" onclick="fillDemo('analis','analis123')" class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 hover:border-sky-500/50 text-left">
+            <div class="font-bold text-sky-400">analis</div><div class="text-[10px] text-slate-400">Full View + Export</div>
+          </button>
+          <button type="button" onclick="fillDemo('maint','maint123')" class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 hover:border-amber-500/50 text-left">
+            <div class="font-bold text-amber-400">maint</div><div class="text-[10px] text-slate-400">Sensor Alerts Only</div>
+          </button>
+          <button type="button" onclick="fillDemo('exec','exec123')" class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 hover:border-rose-500/50 text-left">
+            <div class="font-bold text-rose-400">exec</div><div class="text-[10px] text-slate-400">Read-Only Summary</div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Portal (Hidden until RBAC Login) -->
+  <div id="appShell" class="hidden max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-slate-800/80">
+      <div>
+        <div class="flex flex-wrap items-center gap-2 mb-2">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+            RBAC Aktif: <span id="activeRoleBadge">-</span>
+          </span>
         </div>
         <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-200 to-emerald-400 bg-clip-text text-transparent">
           Fleet Data Governance, DQ Scorecard & RBAC Suite
@@ -34,13 +82,17 @@
           <i data-lucide="scan-search" class="w-4 h-4"></i>
           Jalankan Audit Drive
         </button>
-        <button onclick="exportGovXlsx()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-sky-500/10 text-sky-300 border border-sky-500/30 hover:bg-sky-500/20 transition">
+        <button id="exportBtn" onclick="exportGovXlsx()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-sky-500/10 text-sky-300 border border-sky-500/30 hover:bg-sky-500/20 transition">
           <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
           Export Scorecard
         </button>
         <button onclick="loadGov()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-slate-900 border border-slate-700 hover:border-slate-500 transition">
           <i data-lucide="refresh-cw" class="w-4 h-4"></i>
           Refresh
+        </button>
+        <button onclick="logoutRbac()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-rose-500/10 text-rose-300 border border-rose-500/30 hover:bg-rose-500/20 transition">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          Keluar
         </button>
       </div>
     </header>
@@ -50,7 +102,6 @@
       <span>Memuat scorecard tata kelola dari Google Sheets...</span>
     </div>
 
-    <!-- KPI Cards -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="bg-gradient-to-br from-slate-900 to-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-xl">
         <div class="flex items-center justify-between text-slate-400 text-xs font-semibold uppercase tracking-wider">
@@ -62,7 +113,7 @@
 
       <div class="bg-gradient-to-br from-slate-900 to-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-xl">
         <div class="flex items-center justify-between text-slate-400 text-xs font-semibold uppercase tracking-wider">
-          <span>Unit Ter-audit</span>
+          <span>Unit Ditampilkan (Scope)</span>
           <span class="p-2 rounded-lg bg-sky-500/10 text-sky-400"><i data-lucide="truck" class="w-4 h-4"></i></span>
         </div>
         <div class="text-2xl font-extrabold text-white mt-3" id="gUnits">-</div>
@@ -85,7 +136,6 @@
       </div>
     </section>
 
-    <!-- Charts -->
     <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
         <h2 class="text-sm font-bold text-slate-200 mb-4 flex items-center gap-2">
@@ -103,16 +153,14 @@
       </div>
     </section>
 
-    <!-- Smart Table (Grid.js) -->
-    <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+    <section id="scSection" class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
       <h2 class="text-sm font-bold text-slate-200 mb-3 flex items-center gap-2">
         <i data-lucide="table" class="w-4 h-4 text-sky-400"></i>
-        Unit Data Quality Scorecard (Search, Sort & Pagination)
+        Unit Data Quality Scorecard (Difilter sesuai Peran RBAC)
       </h2>
       <div id="scGrid"></div>
     </section>
 
-    <!-- RBAC Table -->
     <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
       <h2 class="text-sm font-bold text-slate-200 mb-3 flex items-center gap-2">
         <i data-lucide="lock" class="w-4 h-4 text-emerald-400"></i>
