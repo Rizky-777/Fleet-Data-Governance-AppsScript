@@ -4,7 +4,7 @@
  */
 function runGovernanceAudit(silent) {
   initializeGovernanceSheets();
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(GOV_CONFIG.SPREADSHEET_ID);
   const logSheet = ss.getSheetByName(GOV_CONFIG.SHEET_LOG);
   const processedFiles = new Set(
     logSheet.getLastRow() > 1 ? logSheet.getRange(2, 1, logSheet.getLastRow() - 1, 1).getValues().flat() : []

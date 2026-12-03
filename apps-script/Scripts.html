@@ -9,6 +9,10 @@
     document.getElementById('statusBar').querySelector('span').textContent = 'Mengambil data tata kelola...';
     google.script.run
       .withSuccessHandler(res => {
+        if (!res) {
+          document.getElementById('statusBar').querySelector('span').textContent = 'Data kosong / gagal serialisasi dari Apps Script.';
+          return;
+        }
         LAST_GOV = res;
         renderGov(res);
         document.getElementById('statusBar').querySelector('span').textContent =

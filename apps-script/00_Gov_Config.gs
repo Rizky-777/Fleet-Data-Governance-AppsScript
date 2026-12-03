@@ -3,6 +3,7 @@
  * Konfigurasi terpusat & aturan penalti Data Quality (DQ).
  */
 const GOV_CONFIG = {
+  SPREADSHEET_ID: '1PPD1M3r6cO4MEQyBw55_53poHHDElLY9obqZuFHnUj0',
   RAW_FOLDER_ID: '1jDwAfpZ78DD1VPLp3AY2QRYFhdC2sp9O',
   SHEET_SCORECARD: 'Gov_Unit_DQ_Scorecard',
   SHEET_TREND: 'Gov_Monthly_Audit_Trend',
