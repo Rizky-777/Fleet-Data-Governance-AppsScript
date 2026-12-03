@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fleet Data Governance & DQ Scorecard — Apps Script</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root { --bg:#080e1a; --card:#10192b; --border:#1f2e47; --text:#e2e8f0; --muted:#94a3b8; --emerald:#34d399; --amber:#fbbf24; --rose:#fb7185; --cyan:#38bdf8; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); padding:24px; }
+    .wrap { max-width:1200px; margin:0 auto; }
+    .hdr { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:20px; padding-bottom:16px; border-bottom:1px solid var(--border); }
+    .badge { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--emerald); background:rgba(52,211,153,.12); border:1px solid rgba(52,211,153,.3); padding:4px 10px; border-radius:999px; margin-bottom:6px; }
+    h1 { font-size:22px; font-weight:800; }
+    .sub { font-size:13px; color:var(--muted); margin-top:4px; }
+    .controls { display:flex; gap:8px; flex-wrap:wrap; }
+    button { background:var(--card); color:var(--text); border:1px solid var(--border); padding:8px 12px; border-radius:8px; font-size:13px; cursor:pointer; }
+    button.primary { background:rgba(52,211,153,.16); border-color:var(--emerald); color:var(--emerald); font-weight:600; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:18px; }
+    .kpi { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px 16px; }
+    .kpi .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; }
+    .kpi .val { font-size:24px; font-weight:800; margin-top:6px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:14px; margin-bottom:18px; }
+    .panel { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:16px; }
+    .panel h2 { font-size:14px; font-weight:700; margin-bottom:12px; }
+    .tbl-wrap { overflow-x:auto; max-height:320px; }
+    table { width:100%; border-collapse:collapse; font-size:12.5px; }
+    th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--border); }
+    th { color:var(--muted); font-weight:600; position:sticky; top:0; background:var(--card); }
+    .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; }
+    .ok { background:rgba(52,211,153,.15); color:var(--emerald); }
+    .mid { background:rgba(251,191,36,.15); color:var(--amber); }
+    .bad { background:rgba(251,113,133,.15); color:var(--rose); }
+    #statusBar { font-size:12px; color:var(--muted); margin-bottom:12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hdr">
+      <div>
+        <span class="badge">Google Apps Script Governance Web App</span>
+        <h1>Fleet Data Governance, DQ Scorecard & RBAC Suite</h1>
+        <div class="sub">Audit otomatis Drive Folder ID: 1uFsMbvLjr1wOmQwaKogP-kaK0tonIaXd</div>
+      </div>
+      <div class="controls">
+        <button class="primary" id="auditBtn" onclick="triggerAudit()">Jalankan Audit Drive</button>
+        <button onclick="loadGov()">Refresh</button>
+      </div>
+    </div>
+
+    <div id="statusBar">Memuat scorecard tata kelola dari Google Sheets...</div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="lbl">Rata-rata Data Quality</div><div class="val" id="gAvgDq">-</div></div>
+      <div class="kpi"><div class="lbl">Unit Ter-audit</div><div class="val" id="gUnits">-</div></div>
+      <div class="kpi"><div class="lbl">Total Temuan Anomali</div><div class="val" id="gFlags">-</div></div>
+      <div class="kpi"><div class="lbl">Periode Ter-audit</div><div class="val" id="gMonths">-</div></div>
+    </div>
+
+    <div class="grid">
+      <div class="panel"><h2>Tren Anomali Bulanan (Driver / Odo / GPS)</h2><canvas id="anomChart" height="170"></canvas></div>
+      <div class="panel"><h2>Kesiapan Sensor & Tier Kualitas Unit</h2><canvas id="tierChart" height="170"></canvas></div>
+    </div>
+
+    <div class="panel">
+      <h2>Unit Data Quality Scorecard (50 Unit)</h2>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Unit</th><th>Bulan</th><th>Avg DQ %</th><th>Missing Driver</th><th>Zero Odo</th><th>Stale GPS</th><th>Sensor</th><th>Tier</th></tr></thead>
+          <tbody id="scBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Matriks Hak Akses RBAC (4 Peran)</h2>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Peran</th><th>Akses PII</th><th>Master KPI</th><th>Audit DQ</th><th>Ekspor Akuntansi/Maint</th><th>Kontrol Keamanan</th></tr></thead>
+          <tbody id="rbacBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let charts = {};
+    function loadGov() {
+      document.getElementById('statusBar').textContent = 'Mengambil data tata kelola...';
+      google.script.run
+        .withSuccessHandler(res => {
+          renderGov(res);
+          document.getElementById('statusBar').textContent =
+            'Terhubung ke Google Sheets (' + res.trend.length + ' periode) • Diperbarui: ' + new Date(res.generatedAt).toLocaleString('id-ID');
+        })
+        .withFailureHandler(err => {
+          document.getElementById('statusBar').textContent = 'Error: ' + err.message;
+        })
+        .getGovernanceData();
+    }
+
+    function triggerAudit() {
+      const btn = document.getElementById('auditBtn');
+      btn.disabled = true;
+      btn.textContent = 'Mengaudit Drive...';
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false;
+          btn.textContent = 'Jalankan Audit Drive';
+          alert('Audit selesai! File baru diaudit: ' + res.newlyAudited);
+          loadGov();
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false;
+          btn.textContent = 'Jalankan Audit Drive';
+          alert('Error: ' + err.message);
+        })
+        .runGovernanceAudit(true);
+    }
+
+    function renderGov(d) {
+      const sc = d.scorecard || [];
+      const tr = d.trend || [];
+      const avg = sc.length ? (sc.reduce((a, b) => a + Number(b.Avg_DQ_Score_Pct || 0), 0) / sc.length).toFixed(1) : '0.0';
+      document.getElementById('gAvgDq').textContent = avg + '%';
+      document.getElementById('gUnits').textContent = sc.length;
+      document.getElementById('gFlags').textContent = (d.anomalies || []).length;
+      document.getElementById('gMonths').textContent = tr.length + ' bulan';
+
+      if (charts.anom) charts.anom.destroy();
+      charts.anom = new Chart(document.getElementById('anomChart'), {
+        type: 'bar',
+        data: {
+          labels: tr.map(x => x.Periode),
+          datasets: [
+            { label: 'Missing Driver', data: tr.map(x => Number(x.Missing_Driver) || 0), backgroundColor: '#fbbf24' },
+            { label: 'Zero Odometer', data: tr.map(x => Number(x.Zero_Odometer) || 0), backgroundColor: '#fb7185' },
+            { label: 'Stale GPS', data: tr.map(x => Number(x.Stale_GPS) || 0), backgroundColor: '#38bdf8' }
+          ]
+        },
+        options: { scales: { x: { stacked: true, ticks: { color: '#94a3b8' } }, y: { stacked: true, ticks: { color: '#94a3b8' } } }, plugins: { legend: { labels: { color: '#cbd5e1' } } } }
+      });
+
+      const tiers = {};
+      sc.forEach(u => { tiers[u.Governance_Tier] = (tiers[u.Governance_Tier] || 0) + 1; });
+      if (charts.tier) charts.tier.destroy();
+      charts.tier = new Chart(document.getElementById('tierChart'), {
+        type: 'doughnut',
+        data: { labels: Object.keys(tiers), datasets: [{ data: Object.values(tiers), backgroundColor: ['#34d399', '#fbbf24', '#fb7185'] }] },
+        options: { plugins: { legend: { position: 'right', labels: { color: '#cbd5e1' } } } }
+      });
+
+      document.getElementById('scBody').innerHTML = sc.map(u => {
+        const cls = Number(u.Avg_DQ_Score_Pct) >= 95 ? 'ok' : Number(u.Avg_DQ_Score_Pct) >= 80 ? 'mid' : 'bad';
+        return `<tr>
+          <td><strong>${u.Unit_ID}</strong></td>
+          <td>${u.Months_Observed}</td>
+          <td><span class="pill ${cls}">${u.Avg_DQ_Score_Pct}%</span></td>
+          <td>${u.Missing_Driver_Count}</td>
+          <td>${u.Zero_Odometer_Count}</td>
+          <td>${u.Stale_GPS_Count}</td>
+          <td>${u.Sensor_Readiness}</td>
+          <td>${u.Governance_Tier}</td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('rbacBody').innerHTML = (d.rbac || []).map(r => `
+        <tr>
+          <td><strong>${r.Role_Name}</strong></td>
+          <td>${r.Raw_PII_Access}</td>
+          <td>${r.Master_KPI_View}</td>
+          <td>${r.DQ_Audit_Write}</td>
+          <td>${r.Maintenance_Accounting_Export}</td>
+          <td>${r.Security_Control}</td>
+        </tr>
+      `).join('');
+    }
+
+    loadGov();
+  </script>
+</body>
+</html>
