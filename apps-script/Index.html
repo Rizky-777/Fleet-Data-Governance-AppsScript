@@ -15,27 +15,41 @@
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
   <!-- RBAC Login Gate -->
-  <div id="loginGate" class="min-h-screen flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5">
-      <div>
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 mb-2">
-          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-          RBAC Server-Side Auth • 7 Menu
+  <div id="loginGate" class="min-h-screen flex items-center justify-center p-6">
+    <div class="login-card w-full max-w-md rounded-3xl p-8 shadow-2xl space-y-6 relative overflow-hidden">
+      <div class="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-emerald-500 via-teal-400 to-sky-500"></div>
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-500 shrink-0">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="text-xl font-extrabold tracking-tight">Fleet Governance</h1>
+            <p class="text-xs text-slate-400 mt-0.5">Silakan masuk untuk melanjutkan</p>
+          </div>
         </div>
-        <h1 class="text-xl font-extrabold text-white">Portal Tata Kelola Data Armada</h1>
-        <p class="text-xs text-slate-400 mt-1">Masuk sesuai peran RBAC. Token & izin diverifikasi langsung oleh server Apps Script.</p>
+        <button type="button" onclick="toggleGovTheme()" title="Ganti Tema" class="p-2 rounded-xl border border-slate-700 text-slate-400 hover:text-emerald-500 transition">
+          <i data-lucide="moon" class="w-4 h-4"></i>
+        </button>
       </div>
-      <form onsubmit="handleLogin(event)" class="space-y-3">
-        <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Username</label>
-          <input id="loginUser" type="text" required placeholder="Masukkan username RBAC" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold tracking-wide">Username</label>
+          <div class="relative">
+            <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input id="loginUser" type="text" required placeholder="Username" class="w-full rounded-xl pl-10 pr-4 py-2.5 text-sm border focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition" />
+          </div>
         </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Password</label>
-          <input id="loginPass" type="password" required placeholder="••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold tracking-wide">Password</label>
+          <div class="relative">
+            <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input id="loginPass" type="password" required placeholder="••••••••" class="w-full rounded-xl pl-10 pr-4 py-2.5 text-sm border focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition" />
+          </div>
         </div>
-        <button id="loginBtn" type="submit" class="w-full py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:opacity-90 transition">
-          Masuk ke Portal RBAC
+        <button id="loginBtn" type="submit" class="w-full py-3 rounded-xl text-sm font-bold bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200">
+          Masuk
         </button>
       </form>
     </div>

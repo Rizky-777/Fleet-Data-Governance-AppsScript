@@ -55,7 +55,7 @@
     google.script.run
       .withSuccessHandler(res => {
         btn.disabled = false;
-        btn.textContent = 'Masuk ke Portal RBAC';
+        btn.textContent = 'Masuk';
         RBAC_TOKEN = res.token;
         document.getElementById('loginGate').classList.add('hidden');
         document.getElementById('appShell').classList.remove('hidden');
@@ -69,7 +69,7 @@
       })
       .withFailureHandler(err => {
         btn.disabled = false;
-        btn.textContent = 'Masuk ke Portal RBAC';
+        btn.textContent = 'Masuk';
         Swal.fire({ icon: 'error', title: 'Login Gagal', text: err.message, background: '#0f172a', color: '#e2e8f0' });
       })
       .loginRbac(u, p);
