@@ -47,5 +47,9 @@ function sendGovernanceDigestTo_(recipientEmail) {
 }
 
 function isGovWeeklyTriggerEnabled_() {
-  return ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'sendGovernanceDigestEmail');
+  try {
+    return PropertiesService.getScriptProperties().getProperty('GOV_WEEKLY_TRIGGER') === 'true';
+  } catch (e) {
+    return false;
+  }
 }
